@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="降赔号码" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>降赔号码</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 云端前端热更新横幅 -->
+  <div id="ota-update-banner" class="ota-banner hidden">
+    <div class="ota-banner-text" id="ota-banner-text">发现新版本界面已就绪，点击立即刷新生效</div>
+    <div class="ota-banner-actions">
+      <button type="button" id="btn-ota-apply" class="btn-ota-apply">立即刷新生效</button>
+      <button type="button" id="btn-ota-dismiss" class="btn-ota-dismiss">稍后</button>
+    </div>
+  </div>
+
+  <!-- 登录鉴权拦截页 -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-logo lg">澳</div>
+        <h1 class="login-title">降赔号码</h1>
+        <p class="login-sub">授权登录 · 密码有效期 1 个月</p>
+      </div>
+
+      <form id="login-form" class="login-form" autocomplete="off">
+        <div class="form-field">
+          <label for="login-username">用户名</label>
+          <input id="login-username" type="text" placeholder="请输入授权用户名" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+        </div>
+        <div class="form-field">
+          <label for="login-password">专属密码</label>
+          <div class="password-wrap">
+            <input id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+            <button type="button" id="btn-toggle-pwd" class="pwd-toggle">显示</button>
+          </div>
+        </div>
+        <div id="login-error" class="login-error hidden"></div>
+        <button type="submit" id="btn-login" class="btn-primary full-width">
+          <span id="login-spinner" class="spinner hidden"></span>
+          <span id="login-btn-text">验证并进入</span>
+        </button>
+      </form>
+      <div class="login-footnote">密码与用户名绑定且联网校验有效期，到期需重新获取</div>
+      <div id="ios-pwa-install-tip" class="ios-pwa-tip hidden">
+        提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可全屏使用、永久不掉签
+      </div>
+
+      <div class="login-relay-wrap">
+        <button type="button" id="btn-toggle-login-relay" class="link-btn">⚙ 中转服务器设置（不开 VPN 同步）</button>
+        <div id="login-relay-panel" class="relay-box hidden">
+          <input id="login-relay-input" type="url" class="search-input" placeholder="http://你的VPS_IP:8787（留空默认直连）" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <div id="login-relay-msg" class="relay-msg hidden"></div>
+          <div class="btn-group" style="justify-content:flex-end;margin-top:8px">
+            <button type="button" id="btn-login-relay-reset" class="btn-ghost xs">恢复默认</button>
+            <button type="button" id="btn-login-relay-test" class="btn-secondary xs">测速</button>
+            <button type="button" id="btn-login-relay-save" class="btn-secondary xs" style="color:var(--red);border-color:rgba(225,29,46,0.3)">保存线路</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主应用外壳（鉴权通过后显示） -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="mobile-topbar">
+      <div class="topbar-left">
+        <div class="brand-logo sm">澳</div>
+        <div class="topbar-titles">
+          <div id="view-title" class="view-title">降赔号码</div>
+          <div class="topbar-meta">
+            <span id="top-period-text">--</span>
+            <span>·</span>
+            <span id="top-draw-countdown" class="countdown-text">--:--:--</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-quick-sync" class="icon-btn" title="立即同步" aria-label="立即同步">
+          <span id="quick-sync-icon">↻</span>
+        </button>
+        <button id="btn-open-drawer" class="account-pill">
+          <span id="drawer-dot" class="status-dot ok"></span>
+          <span id="header-user-badge">设置</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="content-scroll" id="content-scroll">
+      <!-- 视图 1：降倍监控与日历 -->
+      <section id="view-drop-monitor" class="view-section active">
+        <div class="filter-bar">
+          <div id="monitor-platform-tabs" class="segmented"></div>
+          <div id="monitor-tab-tabs" class="segmented">
+            <button class="seg-btn active" data-tab="all">全部</button>
+            <button class="seg-btn" data-tab="initial">初始</button>
+            <button class="seg-btn" data-tab="new">新增</button>
+          </div>
+        </div>
+
+        <!-- 今日降倍卡片 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">今日降倍推送</div>
+              <div class="card-sub" id="today-meta">--</div>
+            </div>
+            <span id="today-status-badge" class="badge pending">待开奖</span>
+          </div>
+          <div id="today-body" class="today-body">
+            <div class="empty-state">正在同步今日降倍数据...</div>
+          </div>
+        </div>
+
+        <!-- 核心命中指标 + 近7天走势 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">核心命中指标</div>
+              <div class="card-sub" id="stats-meta">--</div>
+            </div>
+            <span id="week-rate-badge" class="badge neutral">本周 --</span>
+          </div>
+          <div id="kpi-grid" class="kpi-grid"></div>
+          <div class="divider"></div>
+          <div class="sub-section-title">最近 7 天开奖走势</div>
+          <div id="week-days-bar" class="week-days-bar"></div>
+        </div>
+
+        <!-- 近6个月趋势 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">近 6 个月命中趋势</div>
+              <div id="six-month-legend" class="chart-legend" style="margin-top:6px"></div>
+            </div>
+          </div>
+          <div id="six-month-chart" class="chart-container"></div>
+        </div>
+
+        <!-- 月度命中日历 -->
+        <div class="card">
+          <div class="card-header col-mobile">
+            <div>
+              <div class="card-title">月度命中日历</div>
+              <div class="card-sub" id="calendar-summary">点击有记录的日期查看当日详情</div>
+            </div>
+            <div class="calendar-nav">
+              <button id="cal-prev-month" class="btn-ghost xs">‹ 上月</button>
+              <span id="cal-month-label" class="cal-month-label">--</span>
+              <button id="cal-next-month" class="btn-ghost xs">下月 ›</button>
+              <button id="cal-curr-month" class="btn-ghost xs">本月</button>
+            </div>
+          </div>
+          <div id="calendar-grid-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 视图 2：降倍历史记录 -->
+      <section id="view-drop-history" class="view-section">
+        <div class="card compact-card">
+          <div class="scroll-pills">
+            <div id="hist-platform-tabs" class="segmented"></div>
+            <div id="hist-source-tabs" class="segmented">
+              <button class="seg-btn active" data-source="all">全部来源</button>
+              <button class="seg-btn" data-source="initial">初始</button>
+              <button class="seg-btn" data-source="new">新增</button>
+            </div>
+            <div id="hist-filter-tabs" class="segmented">
+              <button class="seg-btn active" data-filter="all">全部记录</button>
+              <button class="seg-btn" data-filter="hit">仅命中</button>
+            </div>
+          </div>
+          <div class="scroll-pills" style="margin-top:8px">
+            <div id="hist-local-status" class="segmented">
+              <button class="seg-btn active" data-lstatus="all">全部状态</button>
+              <button class="seg-btn" data-lstatus="hit">命中</button>
+              <button class="seg-btn" data-lstatus="zodiac">中肖</button>
+              <button class="seg-btn" data-lstatus="miss">未中</button>
+              <button class="seg-btn" data-lstatus="pending">待开奖</button>
+            </div>
+          </div>
+          <input id="hist-search-input" type="search" class="search-input" style="margin-top:8px" placeholder="搜索期号、日期、号码或生肖..." />
+        </div>
+
+        <div class="list-toolbar">
+          <span id="hist-summary-text" class="card-sub">尚未加载</span>
+          <div class="btn-group">
+            <button id="btn-hist-prev" class="btn-ghost xs">上页</button>
+            <button id="btn-hist-next" class="btn-ghost xs">下页</button>
+            <button id="btn-hist-append" class="btn-secondary xs">加载更多</button>
+          </div>
+        </div>
+
+        <div id="hist-card-list" class="card-list">
+          <div class="empty-state">等待数据同步...</div>
+        </div>
+      </section>
+
+      <!-- 视图 3：官方开奖历史 -->
+      <section id="view-official-history" class="view-section">
+        <div id="official-latest-card" class="card official-hero-card">
+          <div class="empty-state">正在加载最新官方开奖...</div>
+        </div>
+
+        <div class="card compact-card">
+          <div class="scroll-pills">
+            <div id="official-year-tabs" class="segmented">
+              <button class="seg-btn active" data-year="2026">2026</button>
+              <button class="seg-btn" data-year="2025">2025</button>
+              <button class="seg-btn" data-year="2024">2024</button>
+              <button class="seg-btn" data-year="2023">2023</button>
+              <button class="seg-btn" data-year="2022">2022</button>
+              <button class="seg-btn" data-year="2021">2021</button>
+              <button class="seg-btn" data-year="2020">2020</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="official-search-input" type="search" class="search-input" placeholder="搜索期号、日期、号码或生肖..." />
+            <button id="btn-official-refresh-year" class="btn-secondary xs" style="white-space:nowrap">刷新本年</button>
+          </div>
+        </div>
+
+        <div class="list-toolbar">
+          <span id="official-year-summary" class="card-sub">--</span>
+          <div class="btn-group">
+            <button id="btn-official-prev" class="btn-ghost xs">上页</button>
+            <span id="official-page-info" class="page-info">1/1</span>
+            <button id="btn-official-next" class="btn-ghost xs">下页</button>
+          </div>
+        </div>
+
+        <div id="official-card-list" class="card-list">
+          <div class="empty-state">等待数据同步...</div>
+        </div>
+      </section>
+
+      <!-- 视图 4：开奖多维统计 -->
+      <section id="view-lottery-stats" class="view-section">
+        <div class="card compact-card">
+          <div class="scroll-pills">
+            <div id="ls-period-tabs" class="segmented">
+              <button class="seg-btn" data-period="30">近30期</button>
+              <button class="seg-btn" data-period="50">近50期</button>
+              <button class="seg-btn active" data-period="100">近100期</button>
+              <button class="seg-btn" data-period="200">近200期</button>
+              <button class="seg-btn" data-period="500">近500期</button>
+              <button class="seg-btn" data-period="year">今年</button>
+              <button class="seg-btn" data-period="lastYear">去年</button>
+            </div>
+          </div>
+          <div class="scroll-pills" style="margin-top:8px">
+            <div id="ls-pos-tabs" class="segmented">
+              <button class="seg-btn active" data-pos="special">特码</button>
+              <button class="seg-btn" data-pos="regular">正码</button>
+            </div>
+            <div id="ls-dim-tabs" class="segmented">
+              <button class="seg-btn active" data-dim="numbers">号码</button>
+              <button class="seg-btn" data-dim="zodiacs">生肖</button>
+              <button class="seg-btn" data-dim="colors">波色</button>
+              <button class="seg-btn" data-dim="heads">头数</button>
+              <button class="seg-btn" data-dim="tails">尾数</button>
+              <button class="seg-btn" data-dim="elements">五行</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px">
+            <span id="ls-range-summary" class="card-sub">--</span>
+            <select id="ls-sort-select" class="sync-select">
+              <option value="count_desc">按次数降序</option>
+              <option value="cur_omission_desc">按当前遗漏</option>
+              <option value="max_omission_desc">按最大遗漏</option>
+              <option value="default">默认顺序</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" id="ls-card-title" style="margin-bottom:10px">特码 · 号码统计</div>
+          <div id="ls-stats-list" class="stats-list">
+            <div class="empty-state">等待数据同步...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部 4 标签导航栏 -->
+    <nav class="bottom-nav" id="main-nav">
+      <button class="tab-btn active" data-view="drop-monitor">
+        <span class="tab-ico">📊</span>
+        <span>监控日历</span>
+      </button>
+      <button class="tab-btn" data-view="drop-history">
+        <span class="tab-ico">📜</span>
+        <span>降倍历史</span>
+      </button>
+      <button class="tab-btn" data-view="official-history">
+        <span class="tab-ico">🎱</span>
+        <span>官方开奖</span>
+      </button>
+      <button class="tab-btn" data-view="lottery-stats">
+        <span class="tab-ico">📈</span>
+        <span>多维统计</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 账号与同步设置抽屉 -->
+  <div id="sync-drawer" class="modal-backdrop hidden">
+    <div class="sheet-card">
+      <div class="modal-header">
+        <div class="card-title">账号与同步设置</div>
+        <button id="drawer-close" class="btn-ghost xs">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-box">
+          <div class="sync-row">
+            <span class="sync-label">当前账号</span>
+            <span class="sync-val" id="auth-username-val">--</span>
+          </div>
+          <div class="sync-row">
+            <span class="sync-label">密码到期</span>
+            <span class="sync-val mono" id="auth-expires-val">--</span>
+          </div>
+          <div class="sync-row">
+            <span class="sync-label">剩余有效</span>
+            <span class="sync-val" id="auth-remain-val">--</span>
+          </div>
+          <div id="user-refresh-row" class="sync-row" style="margin-top:2px">
+            <span id="user-refresh-msg" class="card-sub" style="margin:0">云端续约后点此同步最新有效期</span>
+            <button type="button" id="btn-refresh-expiry" class="btn-secondary xs">刷新有效期</button>
+          </div>
+        </div>
+
+        <!-- 管理员专属：账户查询与云端续约 -->
+        <div id="admin-renew-box" class="info-box hidden">
+          <div class="sync-row">
+            <span class="sync-val" style="color:var(--red);font-weight:700">🔑 管理员账户查询与续约</span>
+            <span class="card-sub" style="margin:0">未到期顺延 / 已过期重算</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="admin-query-input" type="text" class="search-input" style="flex:1" placeholder="输入用户名查询到期时间" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <button type="button" id="btn-admin-query" class="btn-secondary xs" style="height:36px;white-space:nowrap">查询到期</button>
+          </div>
+          <div id="admin-query-result" class="hidden"></div>
+          <div class="divider" style="margin:4px 0"></div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="renew-username-input" type="text" class="search-input" style="flex:1" placeholder="输入要续约的用户名" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <select id="renew-days-select" class="sync-select" style="height:36px">
+              <option value="30" selected>+30天</option>
+              <option value="60">+60天</option>
+              <option value="90">+90天</option>
+            </select>
+            <button type="button" id="btn-admin-renew" class="btn-secondary xs" style="height:36px;color:var(--red);border-color:rgba(225,29,46,0.3);white-space:nowrap">立即续约</button>
+          </div>
+          <div id="admin-renew-msg" class="relay-msg hidden"></div>
+          <div class="divider" style="margin:4px 0"></div>
+          <div class="sync-row">
+            <span class="sync-label" style="font-weight:600">云端账号列表</span>
+            <button type="button" id="btn-admin-refresh-list" class="btn-ghost xs">刷新列表</button>
+          </div>
+          <div id="admin-accounts-summary" class="admin-summary-row hidden"></div>
+          <div id="admin-acc-filter" class="admin-acc-filter">
+            <button type="button" class="seg-btn active" data-filter="all">全部</button>
+            <button type="button" class="seg-btn" data-filter="active">有效</button>
+            <button type="button" class="seg-btn" data-filter="expiring">7天内到期</button>
+            <button type="button" class="seg-btn" data-filter="expired">已过期</button>
+          </div>
+          <div id="admin-accounts-list" class="admin-accounts-list">
+            <div class="card-sub">点击刷新加载账号...</div>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="sync-row">
+            <span class="sync-label">同步时段</span>
+            <span class="sync-val">每日 16:30 ~ 开奖完</span>
+          </div>
+          <div class="sync-row">
+            <span class="sync-label">上次同步</span>
+            <span class="sync-val mono" id="last-sync-time">尚未同步</span>
+          </div>
+          <div class="sync-row">
+            <span class="sync-label">自动间隔</span>
+            <select id="auto-sync-interval" class="sync-select">
+              <option value="30">每 30 秒</option>
+              <option value="60" selected>每 1 分钟</option>
+              <option value="180">每 3 分钟</option>
+              <option value="300">每 5 分钟</option>
+              <option value="0">已暂停</option>
+            </select>
+          </div>
+          <div class="sync-row">
+            <span class="sync-label">下次同步</span>
+            <span class="sync-val mono" id="next-sync-countdown">--</span>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="sync-row">
+            <span class="sync-label">中转线路</span>
+            <span class="sync-val" id="drawer-relay-badge">默认云端中转</span>
+          </div>
+          <input id="drawer-relay-input" type="url" class="search-input" placeholder="http://你的VPS_IP:8787（留空默认直连）" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <div id="drawer-relay-msg" class="relay-msg hidden"></div>
+          <div class="btn-group" style="justify-content:flex-end">
+            <button type="button" id="btn-drawer-relay-reset" class="btn-ghost xs">恢复默认</button>
+            <button type="button" id="btn-drawer-relay-test" class="btn-secondary xs">测速</button>
+            <button type="button" id="btn-drawer-relay-save" class="btn-secondary xs" style="color:var(--red);border-color:rgba(225,29,46,0.3)">保存并同步</button>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="sync-row">
+            <span class="sync-label">版本与在线更新</span>
+            <span class="sync-val mono" id="app-version-val">--</span>
+          </div>
+          <div id="update-check-msg" class="relay-msg hidden"></div>
+          <div class="btn-group" style="justify-content:flex-end">
+            <button type="button" id="btn-check-update" class="btn-secondary xs">检查更新</button>
+          </div>
+        </div>
+
+        <div id="sync-error-box" class="sync-error-box hidden"></div>
+
+        <button id="btn-sync-now" class="btn-primary full-width">
+          <span id="sync-btn-spinner" class="spinner hidden"></span>
+          <span id="sync-btn-text">立即全量同步</span>
+        </button>
+
+        <button id="btn-logout" class="btn-danger-outline full-width">退出登录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 日历单日详情弹窗 -->
+  <div id="calendar-modal" class="modal-backdrop hidden">
+    <div class="sheet-card">
+      <div class="modal-header">
+        <div>
+          <div id="modal-title" class="card-title">单日降倍详情</div>
+          <div id="modal-subtitle" class="card-sub">--</div>
+        </div>
+        <button id="modal-close" class="btn-ghost xs">✕ 关闭</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 原生大版本更新提示弹窗 -->
+  <div id="native-update-modal" class="modal-backdrop hidden">
+    <div class="sheet-card">
+      <div class="modal-header">
+        <div>
+          <div id="native-update-title" class="card-title">发现新版本</div>
+          <div class="card-sub">客户端内核版本更新提示</div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="native-update-notes" class="native-update-notes"></div>
+        <div class="native-update-actions">
+          <button type="button" id="btn-native-update-open" class="btn-primary full-width">前往下载更新</button>
+          <button type="button" id="btn-native-update-later" class="btn-ghost full-width" style="height:40px">暂不更新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

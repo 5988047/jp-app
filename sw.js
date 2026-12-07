@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jp-pwa-20261208.4';
+const CACHE_NAME = 'jp-pwa-20261208.5';
 const SHELL_ASSETS = [
   './',
   './index.html',

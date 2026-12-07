@@ -54,19 +54,6 @@
       <div id="ios-pwa-install-tip" class="ios-pwa-tip hidden">
         提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可全屏使用、永久不掉签
       </div>
-
-      <div class="login-relay-wrap hidden">
-        <button type="button" id="btn-toggle-login-relay" class="link-btn">⚙ 中转服务器设置（不开 VPN 同步）</button>
-        <div id="login-relay-panel" class="relay-box hidden">
-          <input id="login-relay-input" type="url" class="search-input" placeholder="http://你的VPS_IP:8787（留空默认直连）" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
-          <div id="login-relay-msg" class="relay-msg hidden"></div>
-          <div class="btn-group" style="justify-content:flex-end;margin-top:8px">
-            <button type="button" id="btn-login-relay-reset" class="btn-ghost xs">恢复默认</button>
-            <button type="button" id="btn-login-relay-test" class="btn-secondary xs">测速</button>
-            <button type="button" id="btn-login-relay-save" class="btn-secondary xs" style="color:var(--red);border-color:rgba(225,29,46,0.3)">保存线路</button>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -401,20 +388,6 @@
           <div class="sync-row">
             <span class="sync-label">下次同步</span>
             <span class="sync-val mono" id="next-sync-countdown">--</span>
-          </div>
-        </div>
-
-        <div class="info-box">
-          <div class="sync-row">
-            <span class="sync-label">中转线路</span>
-            <span class="sync-val" id="drawer-relay-badge">默认云端中转</span>
-          </div>
-          <input id="drawer-relay-input" type="url" class="search-input" placeholder="http://你的VPS_IP:8787（留空默认直连）" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
-          <div id="drawer-relay-msg" class="relay-msg hidden"></div>
-          <div class="btn-group" style="justify-content:flex-end">
-            <button type="button" id="btn-drawer-relay-reset" class="btn-ghost xs">恢复默认</button>
-            <button type="button" id="btn-drawer-relay-test" class="btn-secondary xs">测速</button>
-            <button type="button" id="btn-drawer-relay-save" class="btn-secondary xs" style="color:var(--red);border-color:rgba(225,29,46,0.3)">保存并同步</button>
           </div>
         </div>
 

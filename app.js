@@ -1008,20 +1008,6 @@
     return false;
   }
 
-  async function refreshRelayConfigUI() {
-    try {
-      const cfg = await callNative('getServerConfig', {});
-      const val = (cfg && cfg.apiBaseUrl) || '';
-      const isCustom = !!(cfg && cfg.isCustom);
-      if ($('login-relay-input')) $('login-relay-input').value = val;
-      if ($('drawer-relay-input')) $('drawer-relay-input').value = val;
-      if ($('drawer-relay-badge')) {
-        $('drawer-relay-badge').textContent = isCustom ? '已自定义线路' : '默认云端中转';
-        $('drawer-relay-badge').style.color = isCustom ? '#15803d' : '';
-      }
-    } catch (_) {}
-  }
-
   async function loadAppVersionInfo() {
     const valEl = $('app-version-val');
     if (!valEl) return;
@@ -1122,48 +1108,7 @@
     }
   }
 
-  function wireRelayControls(opts) {
-    const showMsg = (text, color) => {
-      opts.msgEl.textContent = text;
-      opts.msgEl.style.color = color;
-      opts.msgEl.classList.remove('hidden');
-    };
-    opts.testBtn.addEventListener('click', async () => {
-      showMsg('正在检测连通性...', '#64748b');
-      try {
-        const res = await callNative('testServerConnection', { apiBaseUrl: opts.inputEl.value.trim() });
-        showMsg(res.message || (res.ok ? '连接成功' : '连接失败'), res.ok ? '#15803d' : '#b91c1c');
-      } catch (err) {
-        showMsg(err.message || '检测失败', '#b91c1c');
-      }
-    });
-    opts.saveBtn.addEventListener('click', async () => {
-      try {
-        await callNative('setServerConfig', { apiBaseUrl: opts.inputEl.value.trim() });
-        await refreshRelayConfigUI();
-        showMsg('线路配置已保存', '#15803d');
-        if (opts.syncOnSave && state.authenticated) {
-          $('sync-drawer').classList.add('hidden');
-          syncAll(true);
-        }
-      } catch (err) {
-        showMsg(err.message || '保存失败', '#b91c1c');
-      }
-    });
-    opts.resetBtn.addEventListener('click', async () => {
-      opts.inputEl.value = '';
-      await callNative('setServerConfig', { apiBaseUrl: '' });
-      await refreshRelayConfigUI();
-      showMsg('已恢复默认直连', '#64748b');
-      if (opts.syncOnSave && state.authenticated) {
-        $('sync-drawer').classList.add('hidden');
-        syncAll(true);
-      }
-    });
-  }
-
   async function checkInitialAuth() {
-    await refreshRelayConfigUI();
     try {
       const status = await callNative('authStatus', {});
       if (status && status.authenticated) {
@@ -1749,9 +1694,7 @@
     $('btn-quick-sync').addEventListener('click', () => syncAll(true));
     $('btn-open-drawer').addEventListener('click', () => {
       updateNextSyncDisplay();
-      refreshRelayConfigUI();
       loadAppVersionInfo();
-      $('drawer-relay-msg').classList.add('hidden');
       if ($('update-check-msg')) $('update-check-msg').classList.add('hidden');
       if ($('admin-renew-msg')) $('admin-renew-msg').classList.add('hidden');
       if ($('admin-query-result') && (!$('admin-query-input') || !$('admin-query-input').value.trim())) {
@@ -1814,28 +1757,7 @@
       $('btn-admin-refresh-list').addEventListener('click', () => loadAdminAccounts());
     }
 
-    // 登录页 & 抽屉中转线路配置
-    $('btn-toggle-login-relay').addEventListener('click', () => {
-      $('login-relay-panel').classList.toggle('hidden');
-      $('login-relay-msg').classList.add('hidden');
-      refreshRelayConfigUI();
-    });
-    wireRelayControls({
-      inputEl: $('login-relay-input'),
-      msgEl: $('login-relay-msg'),
-      testBtn: $('btn-login-relay-test'),
-      saveBtn: $('btn-login-relay-save'),
-      resetBtn: $('btn-login-relay-reset'),
-      syncOnSave: false
-    });
-    wireRelayControls({
-      inputEl: $('drawer-relay-input'),
-      msgEl: $('drawer-relay-msg'),
-      testBtn: $('btn-drawer-relay-test'),
-      saveBtn: $('btn-drawer-relay-save'),
-      resetBtn: $('btn-drawer-relay-reset'),
-      syncOnSave: true
-    });
+    // 抽屉关闭、同步与退出
     $('drawer-close').addEventListener('click', () => $('sync-drawer').classList.add('hidden'));
     $('sync-drawer').addEventListener('click', (e) => { if (e.target === $('sync-drawer')) $('sync-drawer').classList.add('hidden'); });
     $('btn-sync-now').addEventListener('click', () => syncAll(true));

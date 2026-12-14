@@ -1,0 +1,31 @@
+{
+  "appVersion": "1.1.1",
+  "buildNumber": 3,
+  "minNativeVersion": "1.1.0",
+  "forceNativeUpdate": false,
+  "webVersion": "20261214.2",
+  "updatedAt": "2026-12-14T11:53:20.453Z",
+  "releaseNotes": "登录页新增记住账号密码选项，并将云端 OTA 热更新源迁移至免费 GitHub Pages",
+  "downloadUrlAndroid": "",
+  "downloadUrlIOS": "",
+  "files": [
+    {
+      "path": "index.html",
+      "url": "/ota/index.html.bin",
+      "sha256": "12fcd134be4f4ea3c87e5136676ba6899ad925c528c937ee91cbc7ef819b4e09",
+      "size": 21617
+    },
+    {
+      "path": "styles.css",
+      "url": "/ota/styles.css.bin",
+      "sha256": "b8a9cb18334563f41eadb43dee948073c8919e9171e2a868cfe4ed78f27b5f49",
+      "size": 22076
+    },
+    {
+      "path": "app.js",
+      "url": "/ota/app.js.bin",
+      "sha256": "79d3a2685fa43159bbb77b1654a4f3de316c8d7fb010cfd028dc8cce9842c0b4",
+      "size": 91873
+    }
+  ]
+}

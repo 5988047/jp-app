@@ -45,6 +45,7 @@
   const LOGIN_REMEMBER_KEY = 'jp_login_remember_v1';
   const LOGIN_SESSION_KEY = 'jp_login_session_active';
   const PWA_DEFAULT_API_BASE = 'https://jp-relay-2026.netlify.app';
+  const PWA_DEFAULT_OTA_BASE = 'https://5988047.github.io/jp-app';
   const pwaState = {
     officialYearCache: {},
     authInfo: null,
@@ -304,6 +305,30 @@
     return await resp.json();
   }
 
+  async function fetchPwaOtaManifest() {
+    const ts = Date.now();
+    const candidates = ['./ota/manifest.json?t=' + ts, PWA_DEFAULT_OTA_BASE + '/ota/manifest.json?t=' + ts];
+    const fallbackUrl = getPwaBaseUrl() + '/ota/manifest.json?t=' + ts;
+    if (!candidates.includes(fallbackUrl)) candidates.push(fallbackUrl);
+    let lastErr = null;
+    for (const url of candidates) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (!resp.ok) {
+          lastErr = new Error('HTTP ' + resp.status);
+          continue;
+        }
+        const mf = await resp.json();
+        if (mf && (mf.webVersion || mf.appVersion)) {
+          return mf;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('无法连接到云端更新服务器');
+  }
+
   async function initPwaWebVersion() {
     if (pwaState.bootWebVersion) return pwaState.bootWebVersion;
     try {
@@ -318,12 +343,9 @@
       }
     } catch (_) {}
     try {
-      const resp2 = await fetch(getPwaBaseUrl() + '/ota/manifest.json?t=' + Date.now(), { cache: 'no-store' });
-      if (resp2.ok) {
-        const mf = await resp2.json();
-        if (mf && mf.appVersion) pwaState.appVersion = String(mf.appVersion);
-        if (mf && mf.webVersion) pwaState.bootWebVersion = String(mf.webVersion);
-      }
+      const mf = await fetchPwaOtaManifest();
+      if (mf && mf.appVersion) pwaState.appVersion = String(mf.appVersion);
+      if (mf && mf.webVersion) pwaState.bootWebVersion = String(mf.webVersion);
     } catch (_) {}
     return pwaState.bootWebVersion || '1';
   }
@@ -456,9 +478,7 @@
 
       case 'checkAppUpdate': {
         const curWeb = await initPwaWebVersion();
-        const mfResp = await fetch(getPwaBaseUrl() + '/ota/manifest.json?t=' + Date.now(), { cache: 'no-store' });
-        if (!mfResp.ok) throw new Error('检查更新失败 (HTTP ' + mfResp.status + ')');
-        const mf = await mfResp.json();
+        const mf = await fetchPwaOtaManifest();
         const latestWeb = String((mf && mf.webVersion) || curWeb).trim();
         return {
           ok: true,

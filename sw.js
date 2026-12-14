@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jp-pwa-20261214.1';
+const CACHE_NAME = 'jp-pwa-20261214.2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (!req || req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ota/') || url.pathname === '/health') {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ota/') || url.pathname.includes('/ota/') || url.pathname === '/health') {
     return;
   }
 

@@ -40,17 +40,65 @@
 
   // ==================== 网页 PWA 免签桥接 (Safari / 浏览器直接运行) ====================
   const PWA_AUTH_KEY = 'jp_pwa_auth';
+  const PWA_SESSION_AUTH_KEY = 'jp_pwa_session_auth';
   const PWA_RELAY_KEY = 'jp_pwa_api_base';
+  const LOGIN_REMEMBER_KEY = 'jp_login_remember_v1';
+  const LOGIN_SESSION_KEY = 'jp_login_session_active';
   const PWA_DEFAULT_API_BASE = 'https://jp-relay-2026.netlify.app';
   const pwaState = {
     officialYearCache: {},
     authInfo: null,
+    sessionCreds: null,
     expiresAt: 0,
     bootWebVersion: '',
     appVersion: '1.1.0',
     dropWarmPromise: null,
     dropWarmAt: 0
   };
+
+  function readRememberPrefs() {
+    try {
+      const raw = localStorage.getItem(LOGIN_REMEMBER_KEY);
+      if (!raw) return { remember: true, explicitFalse: false, username: '', password: '' };
+      const obj = JSON.parse(raw);
+      if (obj && obj.remember === false) {
+        return { remember: false, explicitFalse: true, username: '', password: '' };
+      }
+      return {
+        remember: true,
+        explicitFalse: false,
+        username: typeof (obj && obj.username) === 'string' ? obj.username : '',
+        password: typeof (obj && obj.password) === 'string' ? obj.password : ''
+      };
+    } catch (_) {
+      return { remember: true, explicitFalse: false, username: '', password: '' };
+    }
+  }
+
+  function saveRememberPrefs(remember, username, password) {
+    try {
+      if (remember) {
+        localStorage.setItem(LOGIN_REMEMBER_KEY, JSON.stringify({
+          remember: true,
+          username: String(username || '').trim(),
+          password: String(password || '').trim()
+        }));
+      } else {
+        localStorage.setItem(LOGIN_REMEMBER_KEY, JSON.stringify({ remember: false }));
+      }
+    } catch (_) {}
+  }
+
+  function markSessionActive(active) {
+    try {
+      if (active) sessionStorage.setItem(LOGIN_SESSION_KEY, '1');
+      else sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function isSessionActive() {
+    try { return sessionStorage.getItem(LOGIN_SESSION_KEY) === '1'; } catch (_) { return false; }
+  }
 
   function hasNativeBridge() {
     if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.api) return true;
@@ -92,6 +140,19 @@
   }
 
   function readPwaCreds() {
+    if (pwaState.sessionCreds && pwaState.sessionCreds.username && pwaState.sessionCreds.password) {
+      return pwaState.sessionCreds;
+    }
+    try {
+      const sRaw = sessionStorage.getItem(PWA_SESSION_AUTH_KEY);
+      if (sRaw) {
+        const sObj = JSON.parse(sRaw);
+        if (sObj && sObj.username && sObj.password) {
+          pwaState.sessionCreds = sObj;
+          return sObj;
+        }
+      }
+    } catch (_) {}
     try {
       const raw = localStorage.getItem(PWA_AUTH_KEY);
       if (!raw) return null;
@@ -101,16 +162,27 @@
     return null;
   }
 
-  function savePwaCreds(username, password) {
+  function savePwaCreds(username, password, remember) {
+    const payload = { username: username, password: password };
+    pwaState.sessionCreds = payload;
+    const persist = remember !== false;
     try {
-      localStorage.setItem(PWA_AUTH_KEY, JSON.stringify({ username: username, password: password }));
+      if (persist) {
+        localStorage.setItem(PWA_AUTH_KEY, JSON.stringify(payload));
+        sessionStorage.removeItem(PWA_SESSION_AUTH_KEY);
+      } else {
+        localStorage.removeItem(PWA_AUTH_KEY);
+        sessionStorage.setItem(PWA_SESSION_AUTH_KEY, JSON.stringify(payload));
+      }
     } catch (_) {}
   }
 
   function clearPwaAuth() {
     pwaState.authInfo = null;
+    pwaState.sessionCreds = null;
     pwaState.expiresAt = 0;
     try { localStorage.removeItem(PWA_AUTH_KEY); } catch (_) {}
+    try { sessionStorage.removeItem(PWA_SESSION_AUTH_KEY); } catch (_) {}
   }
 
   async function pwaPostJson(path, body) {
@@ -124,7 +196,7 @@
     return { status: resp.status, ok: resp.ok, data: data };
   }
 
-  async function verifyWithCloudAuth(username, password, saveOnSuccess) {
+  async function verifyWithCloudAuth(username, password, saveOnSuccess, remember) {
     const user = String(username || '').trim();
     const pwd = String(password || '').trim();
     if (!user || !pwd) {
@@ -154,7 +226,7 @@
       };
       pwaState.authInfo = info;
       pwaState.expiresAt = 0;
-      if (saveOnSuccess) savePwaCreds(user, pwd);
+      if (saveOnSuccess) savePwaCreds(user, pwd, remember);
       return info;
     }
 
@@ -178,7 +250,7 @@
     };
     pwaState.authInfo = info;
     pwaState.expiresAt = expSec;
-    if (saveOnSuccess) savePwaCreds(user, pwd);
+    if (saveOnSuccess) savePwaCreds(user, pwd, remember);
     return info;
   }
 
@@ -275,7 +347,7 @@
     const p = params || {};
     switch (action) {
       case 'authLogin':
-        return await verifyWithCloudAuth(p.username, p.password, true);
+        return await verifyWithCloudAuth(p.username, p.password, true, p.remember !== false);
 
       case 'authStatus':
       case 'authRefresh': {
@@ -716,6 +788,23 @@
   };
 
   // ==================== 鉴权界面与会话保护 ====================
+  function applyRememberedLoginFields() {
+    const rem = readRememberPrefs();
+    const userEl = $('login-username');
+    const pwdEl = $('login-password');
+    const chkEl = $('login-remember');
+    if (chkEl) chkEl.checked = !!rem.remember;
+    if (rem.remember) {
+      if (userEl && rem.username) userEl.value = rem.username;
+      if (pwdEl && rem.password) pwdEl.value = rem.password;
+    } else {
+      if (userEl) userEl.value = '';
+      if (pwdEl) pwdEl.value = '';
+    }
+    if (pwdEl) pwdEl.type = 'password';
+    if ($('btn-toggle-pwd')) $('btn-toggle-pwd').textContent = '显示';
+  }
+
   function showLoginScreen(errMsg) {
     state.authenticated = false;
     state.authInfo = null;
@@ -723,6 +812,7 @@
     $('sync-drawer').classList.add('hidden');
     $('calendar-modal').classList.add('hidden');
     $('login-screen').classList.remove('hidden');
+    applyRememberedLoginFields();
     const errEl = $('login-error');
     if (errMsg) {
       errEl.textContent = errMsg;
@@ -1109,9 +1199,22 @@
   }
 
   async function checkInitialAuth() {
+    const rem = readRememberPrefs();
+    if (rem.explicitFalse && !isSessionActive()) {
+      try { await callNative('authLogout', {}); } catch (_) {}
+      showLoginScreen('');
+      return;
+    }
+    if (isBrowserPwa() && rem.remember && !rem.username) {
+      const existing = readPwaCreds();
+      if (existing && existing.username && existing.password) {
+        saveRememberPrefs(true, existing.username, existing.password);
+      }
+    }
     try {
       const status = await callNative('authStatus', {});
       if (status && status.authenticated) {
+        markSessionActive(true);
         showMainApp(status);
         syncAll(true);
       } else {
@@ -1648,19 +1751,33 @@
       $('btn-toggle-pwd').textContent = isPwd ? '隐藏' : '显示';
     });
 
+    if ($('login-remember')) {
+      $('login-remember').addEventListener('change', (e) => {
+        if (!e.target.checked) {
+          saveRememberPrefs(false);
+        }
+      });
+    }
+
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = $('login-username').value.trim();
       const password = $('login-password').value.trim();
+      const remember = $('login-remember') ? $('login-remember').checked : true;
       const errEl = $('login-error');
       errEl.classList.add('hidden');
       $('btn-login').disabled = true;
       $('login-spinner').classList.remove('hidden');
       $('login-btn-text').textContent = '联网校时与验签中...';
       try {
-        const res = await callNative('authLogin', { username: username, password: password });
+        const res = await callNative('authLogin', { username: username, password: password, remember: remember });
         if (res && res.authenticated) {
-          $('login-password').value = '';
+          saveRememberPrefs(remember, username, password);
+          markSessionActive(true);
+          if (!remember) {
+            $('login-username').value = '';
+            $('login-password').value = '';
+          }
           showMainApp(res);
           syncAll(true);
         } else {
@@ -1767,6 +1884,7 @@
       updateNextSyncDisplay();
     });
     $('btn-logout').addEventListener('click', async () => {
+      markSessionActive(false);
       try { await callNative('authLogout', {}); } catch (_) {}
       showLoginScreen('已退出登录');
     });
@@ -1920,6 +2038,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initPwaSupport();
+    applyRememberedLoginFields();
     renderPlatformSelectors();
     bindEvents();
     startTickTimer();

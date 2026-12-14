@@ -147,6 +147,76 @@ html, body {
   cursor: pointer;
 }
 
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -2px;
+}
+
+.remember-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.remember-check input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.remember-check .check-box {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(15, 23, 42, 0.24);
+  background: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.remember-check .check-box::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(40deg) translate(-0.5px, -1px) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.remember-check input[type="checkbox"]:checked + .check-box {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 2px 6px rgba(225, 29, 46, 0.28);
+}
+
+.remember-check input[type="checkbox"]:checked + .check-box::after {
+  transform: rotate(40deg) translate(-0.5px, -1px) scale(1);
+}
+
+.remember-check input[type="checkbox"]:focus-visible + .check-box {
+  box-shadow: 0 0 0 3px rgba(225, 29, 46, 0.16);
+}
+
+.remember-check input[type="checkbox"]:checked ~ .remember-text {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .login-error {
   font-size: 12.5px;
   color: #b91c1c;
